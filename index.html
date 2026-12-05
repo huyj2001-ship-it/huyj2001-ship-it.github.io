@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yujie Hu · Computer Vision</title>
+<meta name="description" content="Yujie Hu, final-year engineering student at ISEP Paris, builds machine learning and computer vision systems: localizing a Mars helicopter on orbital maps, tracing pores in 3D eye scans, and real-time object tracking.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column of three project "sightings", each framed like a detection
+   (corner brackets + a target/source/role readout), under a short text-led hero. */
+:root {
+  --bg: #f3f5f6;
+  --surface: #ffffff;
+  --ink: #101d27;
+  --muted: #52636e;
+  --line: #d3dade;
+  --accent: #1d49c9;
+  --accent-soft: #e4eafb;
+  --flag: #a8530a;
+  --flag-soft: #fdf1df;
+  --display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --body: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --wrap: 1080px;
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.6 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px;
+}
+.wrap {
+  max-width: var(--wrap);
+  margin-inline: auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--display); line-height: 1.08; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+.label {
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- top bar ---------- */
+.top {
+  position: sticky; top: 0; z-index: 5;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+.top .name { font: 700 18px/1 var(--display); color: var(--ink); text-decoration: none; }
+.top nav { display: flex; gap: 22px; flex-wrap: wrap; }
+.top nav a { font: 500 13px/1 var(--mono); color: var(--muted); text-decoration: none; letter-spacing: 0.04em; }
+.top nav a:hover { color: var(--accent); }
+
+/* ---------- hero ---------- */
+.hero { padding-block: 72px 56px; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.hero h1 { font-size: clamp(38px, 5.6vw, 66px); font-weight: 700; letter-spacing: -0.02em; margin-block: 18px 22px; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero .lede { font-size: 19px; color: var(--muted); max-width: 34em; }
+.hero .lede strong { color: var(--ink); font-weight: 500; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.btn {
+  display: inline-block; padding: 12px 20px;
+  font: 500 14px/1 var(--mono); letter-spacing: 0.03em; text-decoration: none;
+  border: 1.5px solid var(--ink); color: var(--ink); background: transparent;
+}
+.btn.primary { background: var(--ink); color: var(--bg); }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary:hover { background: var(--accent); color: #fff; }
+
+.sightings { display: grid; gap: 14px; }
+.sighting {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 16px; align-items: center;
+  padding: 10px; background: var(--surface); border: 1px solid var(--line);
+  text-decoration: none; color: var(--ink);
+  transition: border-color .15s, transform .15s;
+}
+.sighting:hover { border-color: var(--accent); transform: translateX(4px); }
+.sighting img { width: 132px; height: 88px; object-fit: cover; }
+.sighting b { display: block; font: 700 19px/1.2 var(--display); margin-top: 3px; }
+.sighting span.sub { font-size: 14px; color: var(--muted); }
+
+/* corner brackets: the detection-box motif */
+.frame { position: relative; }
+.frame::before, .frame::after {
+  content: ""; position: absolute; width: 22px; height: 22px; pointer-events: none;
+  border: 2.5px solid var(--accent);
+}
+.frame::before { top: -7px; left: -7px; border-right: 0; border-bottom: 0; }
+.frame::after { bottom: -7px; right: -7px; border-left: 0; border-top: 0; }
+
+/* ---------- sections ---------- */
+section { padding-block: 64px; border-top: 1px solid var(--line); }
+.sec-head { display: grid; gap: 10px; margin-bottom: 36px; max-width: 46em; }
+.sec-head h2 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 700; letter-spacing: -0.015em; }
+.sec-head p { color: var(--muted); }
+
+/* ---------- project ---------- */
+.project { padding-block: 72px; }
+.project h2 { font-size: clamp(30px, 4.2vw, 46px); font-weight: 700; letter-spacing: -0.02em; margin-block: 10px 16px; }
+.project .plain { font-size: 19px; max-width: 40em; }
+.readout {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
+  margin-block: 30px 34px; border-block: 1px solid var(--line);
+}
+.readout div { padding: 14px 16px 14px 0; }
+.readout div + div { padding-left: 16px; border-left: 1px solid var(--line); }
+.readout dt { margin-bottom: 4px; }
+.readout dd { margin: 0; font-size: 15px; line-height: 1.4; }
+
+figure { margin: 0; }
+.shot { background: var(--surface); border: 1px solid var(--line); padding: 10px; }
+.shot button { all: unset; display: block; cursor: zoom-in; width: 100%; }
+.shot img { width: 100%; height: auto; }
+figcaption { font-size: 14px; line-height: 1.5; color: var(--muted); margin-top: 12px; max-width: 62em; }
+figcaption .credit { font: 400 12px/1.5 var(--mono); display: block; margin-top: 4px; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; margin-top: 44px; align-items: start; }
+.split.wide-left { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.stack { display: grid; gap: 28px; }
+
+.nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 28px; }
+.num b { display: block; font: 700 clamp(30px, 3.4vw, 40px)/1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.num b small { font-size: 0.5em; font-weight: 500; letter-spacing: 0; color: var(--muted); margin-left: 4px; }
+.num span { display: block; font-size: 14.5px; line-height: 1.45; color: var(--muted); margin-top: 8px; }
+
+/* bars (drawn to scale: width = value %) */
+.bars { display: grid; gap: 12px; }
+.bars h3 { font: 600 15px/1.4 var(--body); }
+.bar { display: grid; grid-template-columns: minmax(0, 1fr) 3.2em; gap: 10px; align-items: center; font-size: 14px; }
+.bar .name { grid-column: 1 / -1; color: var(--muted); margin-bottom: -6px; }
+.bar .track { height: 14px; background: var(--line); }
+.bar .fill { height: 100%; background: var(--muted); }
+.bar.me .fill { background: var(--accent); }
+.bar.me .name { color: var(--ink); font-weight: 500; }
+.bar .val { font: 500 14px/1 var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.note { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+
+.tags { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.tags li { font: 400 12.5px/1 var(--mono); padding: 7px 10px; border: 1px solid var(--line); background: var(--surface); }
+
+details { border-top: 1px solid var(--line); margin-top: 40px; }
+details + details { margin-top: 0; }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; padding: 16px 0; font: 500 14px/1.3 var(--mono); letter-spacing: 0.03em; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-size: 18px; color: var(--accent); }
+details[open] summary::after { content: "–"; }
+.detail-body { padding-bottom: 28px; display: grid; gap: 18px; max-width: 46em; font-size: 16px; }
+.detail-body.with-fig { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+.detail-body ul { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
+.detail-body h3 { font: 600 15px/1.4 var(--body); margin-bottom: 6px; }
+
+/* ---------- approach / skills / about ---------- */
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
+.three h3 { font-size: 22px; font-weight: 700; margin-bottom: 10px; }
+.three p { color: var(--muted); font-size: 16px; }
+.steps { list-style: none; counter-reset: step; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface); }
+.steps li { counter-increment: step; padding: 20px 22px 22px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.steps li::before { content: counter(step, decimal-leading-zero); display: block; font: 500 13px/1 var(--mono); color: var(--accent); margin-bottom: 12px; }
+.steps b { display: block; font: 700 19px/1.25 var(--display); margin-bottom: 6px; }
+.steps span { font-size: 15px; line-height: 1.5; color: var(--muted); }
+.steps li.loop { background: var(--accent-soft); }
+.sub-head { font-size: 24px; font-weight: 700; margin: 56px 0 26px; }
+.skills { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 16px 24px; align-items: baseline; }
+.skills dt { padding-top: 6px; }
+.skills dd { margin: 0; }
+.about-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 56px; }
+.about-grid .prose { display: grid; gap: 16px; font-size: 18px; }
+.facts { display: grid; gap: 18px; align-content: start; }
+.facts dt { margin-bottom: 3px; }
+.facts dd { margin: 0; font-size: 16px; }
+.pub { background: var(--surface); border: 1px solid var(--line); padding: 20px 22px; font-size: 15.5px; line-height: 1.55; }
+.pub b { font-weight: 600; }
+
+/* placeholder the owner still has to fill in */
+.todo { background: var(--flag-soft); color: var(--flag); padding: 1px 6px; font: 500 0.85em/1.5 var(--mono); border: 1px dashed var(--flag); }
+
+footer { border-top: 1px solid var(--line); padding-block: 28px 40px; font-size: 13.5px; color: var(--muted); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; }
+
+/* lightbox */
+dialog { border: 0; padding: 0; background: transparent; max-width: min(96vw, 1500px); max-height: 94vh; }
+dialog::backdrop { background: rgba(10, 18, 25, 0.86); }
+dialog img { max-width: 100%; max-height: 92vh; width: auto; background: #fff; cursor: zoom-out; }
+
+@media (max-width: 860px) {
+  .hero { padding-block: 44px 40px; }
+  .hero-grid, .split, .split.wide-left, .about-grid, .detail-body.with-fig { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .three { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .readout div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .readout div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .project, section { padding-block: 52px; }
+  .skills { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .skills dd { margin-bottom: 14px; }
+  .top nav { gap: 16px; }
+}
+@media (max-width: 460px) {
+  body { font-size: 16px; }
+  .top nav a.opt { display: none; }
+  .sighting { grid-template-columns: 96px minmax(0, 1fr); }
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .sighting img { width: 96px; height: 72px; }
+  .nums { gap: 22px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .sighting { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="name" href="#top">Yujie Hu</a>
+    <nav aria-label="Sections">
+      <a href="#work">Work</a>
+      <a class="opt" href="#approach">Approach</a>
+      <a class="opt" href="#skills">Skills</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="label">Machine learning · Computer vision · Paris</p>
+      <h1>I build vision systems that know <em>when they might be wrong.</em></h1>
+      <p class="lede">I'm Yujie Hu. I write software that finds things in images: <strong>a helicopter's position on Mars</strong>, <strong>tiny pores inside the eye</strong>, <strong>a moving object in video</strong>. I'm a final-year engineering student at ISEP in Paris, looking for a six-month machine learning / AI engineering internship from February 2027.</p>
+      <div class="cta">
+        <a class="btn primary" href="#work">See the work</a>
+        <a class="btn" href="#contact">Get in touch</a>
+      </div>
+    </div>
+    <div class="sightings" aria-label="Projects">
+      <a class="sighting" href="#mars">
+        <img src="assets/thumb-mars.jpg" alt="A flight path drawn over Martian terrain">
+        <div><span class="label">Mars, from orbit</span><b>Where is the helicopter?</b><span class="sub">Localization on satellite maps</span></div>
+      </a>
+      <a class="sighting" href="#eye">
+        <img src="assets/thumb-eye.jpg" alt="An eye scan with detected pores marked">
+        <div><span class="label">Inside the eye</span><b>Where are the pores?</b><span class="sub">3D medical imaging and a desktop app</span></div>
+      </a>
+      <a class="sighting" href="#tracking">
+        <img src="assets/thumb-tracking.jpg" alt="Video frames with boxes drawn around a fox">
+        <div><span class="label">Everyday video</span><b>Where did it go?</b><span class="sub">Real-time object tracking · published</span></div>
+      </a>
+    </div>
+  </div>
+</div>
+
+<div id="work">
+
+<!-- ================= MARS ================= -->
+<section class="project" id="mars">
+  <div class="wrap">
+    <p class="label">Research project · Jun – Nov 2026</p>
+    <h2>Finding a Mars helicopter on a satellite map</h2>
+    <p class="plain">There is no GPS on Mars. NASA's Ingenuity helicopter estimates its own position as it flies, and that estimate drifts. My method, OnePeak, takes a single photo from the helicopter's downward camera, finds the matching spot on a satellite map, and corrects the drift. When the ground looks too alike to be sure, it declines to answer, because a confident wrong position is worse than none.</p>
+
+    <dl class="readout">
+      <div><dt class="label">Target</dt><dd>The helicopter's position, from one camera frame</dd></div>
+      <div><dt class="label">Tested on</dt><dd>56 real Ingenuity flights</dd></div>
+      <div><dt class="label">My role</dt><dd>Led the localization method and its validation</dd></div>
+      <div><dt class="label">Status</dt><dd>Paper, code and benchmark coming soon</dd></div>
+    </dl>
+
+    <figure>
+      <div class="shot frame"><button type="button" data-zoom aria-label="Enlarge figure"><img src="assets/mars-flight25.jpg" width="1375" height="501" alt="Ingenuity flight 25 over Jezero crater: the uncorrected path drifts away from the true path, while the corrected path follows it."></button></div>
+      <figcaption>Flight 25 over Jezero crater. Left uncorrected, the onboard estimate (yellow) ends 58 m off. With OnePeak (green) the median error is 0.66 m. Top right: the satellite map and the camera frame were taken at different times of day, so the shadows point in opposite directions.
+        <span class="credit">Ingenuity images and helicopter model: NASA/JPL-Caltech. HiRISE map: NASA/JPL-Caltech/UArizona.</span></figcaption>
+    </figure>
+
+    <div class="split">
+      <div class="nums">
+        <div class="num"><b>0.53<small>m</small></b><span>median position error with OnePeak, against 2.70 m for the onboard estimate alone</span></div>
+        <div class="num"><b>95<small>%</small></b><span>of camera frames localized</span></div>
+        <div class="num"><b>19</b><span>wrong answers in 180,667 trick searches where the true place had been removed from the map</span></div>
+        <div class="num"><b>0.026<small>s</small></b><span>per frame on a GPU, 8 to 26 times faster than learned image matchers</span></div>
+      </div>
+      <div class="stack">
+        <div class="bars">
+          <h3>Frames localized, at the same rate of wrong answers</h3>
+          <div class="bar me"><span class="name">OnePeak</span><div class="track"><div class="fill" style="width:95%"></div></div><span class="val">95%</span></div>
+          <div class="bar"><span class="name">Best classical method</span><div class="track"><div class="fill" style="width:88%"></div></div><span class="val">88%</span></div>
+          <div class="bar"><span class="name">Best of five learned matchers</span><div class="track"><div class="fill" style="width:76%"></div></div><span class="val">76%</span></div>
+          <p class="note">All methods held to about one wrong answer in 10,000 searches.</p>
+        </div>
+      </div>
+    </div>
+
+    <details>
+      <summary>More flights</summary>
+      <div class="detail-body" style="max-width:none">
+        <figure>
+          <div class="shot"><button type="button" data-zoom aria-label="Enlarge figure"><img loading="lazy" src="assets/mars-flights.jpg" width="1375" height="832" alt="Seven replayed flights on satellite maps, each showing the uncorrected and corrected paths, and a scatter plot covering all 56 flights."></button></div>
+          <figcaption>Seven of the 56 replayed flights. Red: onboard estimate alone. Blue: corrected with OnePeak. Bottom right: all 56 flights; points below the dashed line are flights where the correction helped.
+            <span class="credit">HiRISE maps: NASA/JPL-Caltech/UArizona.</span></figcaption>
+        </figure>
+      </div>
+    </details>
+    <details>
+      <summary>For technical readers</summary>
+      <div class="detail-body">
+        <div>
+          <h3>Why it is hard</h3>
+          <p>Each frame covers about 30 × 30 m of repetitive terrain (ripples, small craters, rocks) and is often lit differently from the map. The navigation filter trusts whatever position it is given, so false accepts matter more than misses.</p>
+        </div>
+        <div>
+          <h3>Approach</h3>
+          <ul>
+            <li>Learned features and one FFT correlation over the whole search area, so every candidate place is scored in a single pass.</li>
+            <li>The top place is accepted only when it clearly leads the runner-up. The threshold is set in simulation before any real flight.</li>
+            <li>Features are trained only on orbital images of the same ground taken on different dates. No flight data is needed.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Benchmark</h3>
+          <p>I built IngenuityLoc: 58 real Ingenuity flights with per-frame ground truth from NASA's PDS camera geometry, plus searches with the true place removed, so false accepts can be measured and not only accuracy.</p>
+        </div>
+        <ul class="tags"><li>Python</li><li>PyTorch</li><li>FFT correlation</li><li>RANSAC</li><li>Kalman filter</li><li>NASA PDS</li><li>HiRISE orthoimages</li></ul>
+        <p class="note">Research collaboration with Prof. Yang Fang, Chongqing University of Posts and Telecommunications (remote).</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ================= EYE ================= -->
+<section class="project" id="eye">
+  <div class="wrap">
+    <p class="label">Final-year project at ISEP · Sep 2026 – Jan 2027</p>
+    <h2>Tracing pores through 3D eye scans</h2>
+    <p class="plain">Where the optic nerve leaves the eye it passes through a mesh of tissue, and the shape of the pores in that mesh is studied in glaucoma. Researchers traced these pores by hand in 3D scans using a MATLAB tool. I rebuilt the tool in Python as a single desktop app, then trained a 3D model that finds the pores on its own, learning only from the handful of points experts had already clicked.</p>
+
+    <dl class="readout">
+      <div><dt class="label">Target</dt><dd>Pores of the lamina cribrosa, followed through depth</dd></div>
+      <div><dt class="label">Data</dt><dd>75 annotated 3D OCT scans from 44 subjects, anonymised</dd></div>
+      <div><dt class="label">My role</dt><dd>Software port, new app, and the deep-learning pipeline</dd></div>
+      <div><dt class="label">Status</dt><dd>Final stage: packaging the trained model</dd></div>
+    </dl>
+
+    <div class="split wide-left" style="margin-top:0">
+      <figure>
+        <div class="shot frame"><button type="button" data-zoom aria-label="Enlarge screenshot"><img src="assets/eye-app.jpg" width="1760" height="1000" alt="Desktop application showing three consecutive scan planes with coloured pore markers, a table of paths and tracking tools."></button></div>
+        <figcaption>The new app in Paths mode: three consecutive planes of a scan, the table of traced paths, and the tracking and correction tools.</figcaption>
+      </figure>
+      <figure>
+        <div class="shot"><button type="button" data-zoom aria-label="Enlarge figure"><img src="assets/eye-paths.png" width="1540" height="742" alt="Two 3D plots of pore paths: 6 drawn by hand on the left, 61 found by the model on the right."></button></div>
+        <figcaption>One scan. Left: the 6 pore paths an expert traced by hand. Right: the 61 paths the model found automatically.</figcaption>
+      </figure>
+    </div>
+
+    <div class="split">
+      <div class="nums">
+        <div class="num"><b>~1,500</b><span>automated tests, about 150 of them checked directly against MATLAB output on real cases</span></div>
+        <div class="num"><b>68<small>/ 74</small></b><span>scans where the 3D model beats the classical method</span></div>
+        <div class="num"><b>41<small>%</small></b><span>of semi-automatic paths now need no manual correction, up from 23%</span></div>
+        <div class="num"><b>~50<small>min</small></b><span>to train one fold on a laptop GPU</span></div>
+      </div>
+      <div class="stack">
+        <div class="bars">
+          <h3>Expert-marked pores found, same number of guesses allowed</h3>
+          <div class="bar me"><span class="name">3D model</span><div class="track"><div class="fill" style="width:73%"></div></div><span class="val">73%</span></div>
+          <div class="bar"><span class="name">Classical method</span><div class="track"><div class="fill" style="width:49%"></div></div><span class="val">49%</span></div>
+        </div>
+        <div class="bars">
+          <h3>On 53 scans from a source the model never saw</h3>
+          <div class="bar me"><span class="name">3D model</span><div class="track"><div class="fill" style="width:69%"></div></div><span class="val">69%</span></div>
+          <div class="bar"><span class="name">Classical method</span><div class="track"><div class="fill" style="width:54%"></div></div><span class="val">54%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <details>
+      <summary>What the model sees and produces</summary>
+      <div class="detail-body with-fig">
+        <figure>
+          <div class="shot"><button type="button" data-zoom aria-label="Enlarge figure"><img loading="lazy" src="assets/eye-results.jpg" width="1885" height="1716" alt="Three example scans, each shown as the image with annotated points, the training label, the predicted pore probability, and the automatic result."></button></div>
+        </figure>
+        <div class="stack" style="gap:16px">
+          <p>Three scans, from clear to difficult. Columns, left to right: the image with the expert's points, the training label built from those points, the model's pore probability, and the automatic result (green: expert pore found, red: missed, blue: extra pores the model proposes).</p>
+          <p><strong>A limit I state up front:</strong> the annotations are incomplete, so many of the extra pores may be real, and precision cannot be measured yet. The project therefore reports confidence and uncertainty and does not chase recall alone.</p>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>For technical readers</summary>
+      <div class="detail-body">
+        <div>
+          <h3>Porting and the app</h3>
+          <p>Every algorithm reachable from the MATLAB interface was re-implemented in Python, with MATLAB built-ins such as <code>imresize</code> and <code>interp3</code> reproduced pixel for pixel. The new single-window app has four modes, undo and redo, background processing, a 3D path viewer, English and Chinese interfaces, and dark and light themes.</p>
+        </div>
+        <div>
+          <h3>Learning from sparse clicks</h3>
+          <p>About 15,000 annotated points from three sources were resampled to one grid. Around each point, SAM 2 and two classical segmenters vote on what is pore and what is not; pixels they disagree on are ignored during training. A 3D nnU-Net is trained on these weak labels and compared against a classical method and a 2.5D U-Net with subject-wise cross-validation.</p>
+        </div>
+        <ul class="tags"><li>Python</li><li>NumPy / SciPy</li><li>PyTorch</li><li>nnU-Net</li><li>SAM 2</li><li>PySide6</li><li>pyqtgraph</li><li>MATLAB</li><li>pytest</li></ul>
+        <p class="note">Final-year project at ISEP, supervised by Prof. Nan Ding.</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ================= TRACKING ================= -->
+<section class="project" id="tracking">
+  <div class="wrap">
+    <p class="label">Research internship · Jul – Sep 2024 · Published 2026</p>
+    <h2>Following one object through a video</h2>
+    <p class="plain">Draw a box around something in the first frame of a video, and a tracker has to keep that box on it in every later frame, through occlusion, blur and lookalikes. Accurate trackers tend to be slow and fast ones less accurate. HiViTrack uses cheap layers for fine detail and heavier attention layers only where meaning matters, and it refreshes its memory of the target when it is confident about what it sees.</p>
+
+    <dl class="readout">
+      <div><dt class="label">Target</dt><dd>Any single object, chosen in the first frame</dd></div>
+      <div><dt class="label">Tested on</dt><dd>Six public tracking benchmarks</dd></div>
+      <div><dt class="label">My role</dt><dd>Ran training, evaluation and ablations; wrote the first manuscript draft</dd></div>
+      <div><dt class="label">Status</dt><dd>Published · <a href="https://doi.org/10.1016/j.patcog.2025.112992">paper</a> · <a href="https://github.com/huyj2001-ship-it/HiViTrack">code</a></dd></div>
+    </dl>
+
+    <div class="split wide-left" style="margin-top:0">
+      <figure>
+        <div class="shot frame"><button type="button" data-zoom aria-label="Enlarge figure"><img src="assets/tracking-examples.jpg" width="1242" height="1005" alt="Rows of video frames (shark, horse, fox, car, bicycle, basketball, airplane) with coloured boxes from five trackers."></button></div>
+        <figcaption>Seven hard sequences from the LaSOT benchmark. Red boxes are HiViTrack; the other colours are competing trackers. In the fox sequence (third row) the animal passes behind trees and the tracker has to pick it up again.
+          <span class="credit">Figure from Fang et al., Pattern Recognition 175, 112992 (2026). Video frames: LaSOT benchmark.</span></figcaption>
+      </figure>
+      <div class="stack">
+        <div class="nums">
+          <div class="num"><b>70<small>fps</small></b><span>on one RTX 3090 for the base tracker, at 68.8 LaSOT AUC</span></div>
+          <div class="num"><b>70.3</b><span>LaSOT AUC with the online target update switched on (41 fps)</span></div>
+          <div class="num"><b>84.5</b><span>TrackingNet AUC, the highest among the trackers compared</span></div>
+          <div class="num"><b>+1.5</b><span>AUC points gained on LaSOT from the target update alone</span></div>
+        </div>
+        <p class="note">AUC measures how well predicted boxes overlap the true ones across a whole benchmark. Higher is better.</p>
+        <div class="pub">
+          <b>HiViTrack: Hierarchical Vision Transformer with Efficient Target-Prompt Update for Visual Object Tracking.</b><br>
+          Yang Fang, <b>Yujie Hu</b>, Bailian Xie, Yujie Wang, Zongyi Xu, Weisheng Li, Xinbo Gao. <i>Pattern Recognition</i>, vol. 175, 112992, 2026. <a href="https://doi.org/10.1016/j.patcog.2025.112992">doi:10.1016/j.patcog.2025.112992</a><br><span class="note">Work done as a research intern at the Chongqing Key Lab of Image Cognition, CQUPT.</span>
+        </div>
+      </div>
+    </div>
+
+    <details>
+      <summary>For technical readers</summary>
+      <div class="detail-body with-fig">
+        <figure>
+          <div class="shot"><button type="button" data-zoom aria-label="Enlarge figure"><img loading="lazy" src="assets/tracking-framework.jpg" width="1458" height="672" alt="Architecture diagram: patch encoder, two MLP stages, a Transformer stage, the target-prompt update module and the prediction head."></button></div>
+          <figcaption>The pipeline: convolutional patch encoder, two MLP stages that keep spatial detail (SSDR), a Transformer stage that fuses template and search semantics (DSMI), then the target-prompt update (TPU) and a corner prediction head.
+          <span class="credit">Figure from Fang et al., Pattern Recognition 175, 112992 (2026). Video frames: LaSOT benchmark.</span></figcaption>
+        </figure>
+        <div class="stack" style="gap:16px">
+          <ul>
+            <li><strong>MLP early, Transformer late.</strong> Swapping the early MLP stages for Transformer blocks more than halves the speed (86 to 38 fps) with no accuracy gain. Swapping the deep Transformer stage for MLPs costs 14.6 AUC.</li>
+            <li><strong>Target-prompt update.</strong> Two cascaded attentions score the current frame and decide whether to replace the dynamic template. An update threshold of 0.5 works best.</li>
+            <li><strong>Results.</strong> Best LaSOT normalized precision and precision (80.0 / 77.1) and best on all three TrackingNet metrics (84.5 / 89.1 / 83.6) among the compared trackers; 36.6 AUC on VastTrack and 0.522 EAO on VOT2022.</li>
+          </ul>
+          <ul class="tags"><li>PyTorch</li><li>Vision Transformers</li><li>LaSOT</li><li>TrackingNet</li><li>GOT-10k</li><li>VOT2022</li><li>VastTrack</li></ul>
+        </div>
+      </div>
+    </details>
+  </div>
+</section>
+</div>
+
+<!-- ================= APPROACH ================= -->
+<section id="approach">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">Approach</p>
+      <h2>How I work through a project</h2>
+      <p>The same loop on every project, whether the data is video, Mars imagery or eye scans.</p>
+    </div>
+    <ol class="steps">
+      <li><b>Understand the ask</b><span>What the project needs, who will use the result, and what counts as good enough.</span></li>
+      <li><b>Explore the data</b><span>Look at it directly before modelling anything: what is there, what is missing, what is noisy.</span></li>
+      <li><b>Find existing baselines</b><span>Check what already works on this problem or a close one, and get it running.</span></li>
+      <li><b>Start from the strongest one</b><span>Build on the best-performing baseline, so every later change has something real to beat.</span></li>
+      <li class="loop"><b>Study the failures</b><span>Go through the cases it gets wrong and work out why, in the model and in the data.</span></li>
+      <li class="loop"><b>Improve, test the ceiling, repeat</b><span>Try my own fix or one from the literature, and run oracle experiments: hand one component the perfect answer to see how much fixing it could gain. Then back to the failures.</span></li>
+    </ol>
+    <p class="note">Steps 05 and 06 repeat.</p>
+    <h3 class="sub-head">Three habits that come out of it</h3>
+    <div class="three">
+      <div>
+        <h3>Count the wrong answers</h3>
+        <p>A system that is right 95% of the time can still be unusable if the other 5% look just as confident. On the Mars project I built tests where the correct answer had been removed, to see how often the method would be fooled.</p>
+      </div>
+      <div>
+        <h3>Check against a reference</h3>
+        <p>When I moved the eye-imaging software from MATLAB to Python, around 150 tests compared my output with the original on real cases, down to the pixel. Rewrites are only useful if people can trust them.</p>
+      </div>
+      <div>
+        <h3>Say what doesn't work yet</h3>
+        <p>Each project documents its failure cases and what cannot be measured. Building the ground truth and fair baselines usually took longer than the method itself, and it was worth it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SKILLS ================= -->
+<section id="skills">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="label">Skills</p>
+      <h2>Tools I have shipped work with</h2>
+    </div>
+    <dl class="skills">
+      <dt class="label">Languages</dt>
+      <dd><ul class="tags"><li>Python</li><li>SQL</li><li>MATLAB</li></ul></dd>
+      <dt class="label">Machine learning</dt>
+      <dd><ul class="tags"><li>PyTorch</li><li>scikit-learn</li><li>Hugging Face</li><li>Vision Transformers</li><li>DINOv2</li><li>SAM 2</li><li>nnU-Net</li><li>Pseudo-labeling</li><li>Confidence calibration</li><li>Evaluation and benchmarking</li><li>BERT fine-tuning</li><li>Gradient boosting</li></ul></dd>
+      <dt class="label">Vision and numerics</dt>
+      <dd><ul class="tags"><li>NumPy / SciPy</li><li>Visual tracking</li><li>Feature matching</li><li>Visual localization</li><li>Camera models</li><li>Kalman filtering</li><li>3D medical segmentation</li></ul></dd>
+      <dt class="label">Software</dt>
+      <dd><ul class="tags"><li>Qt (PySide6) desktop apps</li><li>pytest</li><li>Git</li><li>Linux</li><li>Hadoop / Spark / ETL</li><li>Agentic coding (Claude Code, Codex)</li></ul></dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ================= ABOUT ================= -->
+<section id="about">
+  <div class="wrap about-grid">
+    <div class="prose">
+      <p class="label">About</p>
+      <h2 style="font-size:clamp(28px,3.6vw,40px)">A bit about me</h2>
+      <p>I like problems where an image has to be turned into a decision someone will rely on, whether that someone is a navigation filter on another planet or a researcher studying glaucoma.</p>
+      <p>I chose an engineering degree because I want to build algorithms that end up in use. So I take a model from raw data to a tested system: building datasets and benchmarks, training and evaluating models, and calibrating when their outputs can be trusted.</p>
+      <p>I'm curious about everything in AI, and I'm actively working out how to collaborate with AI tools and build them into my own workflow. The eye-imaging app is one example: I directed an AI coding agent through the port from MATLAB and specified the tests that hold it to the original's output.</p>
+    </div>
+    <dl class="facts">
+      <div><dt class="label">Education</dt><dd><strong>ISEP, Paris</strong><br>Diplôme d'Ingénieur, Data Intelligence · 2025 – 2027 (expected)</dd><dd style="margin-top:10px"><strong>Chongqing University of Posts and Telecommunications</strong><br>B.Eng. Data Science and Big Data Technology · 2021 – 2025</dd></div>
+      <div><dt class="label">Looking for</dt><dd>Machine learning / AI engineering internship, 6 months from February 2027</dd></div>
+      <div><dt class="label">Languages</dt><dd>Chinese (native), English (fluent), French (elementary)</dd></div>
+      <div><dt class="label">Awards</dt><dd>Top 5% and top 10% in two data-science competitions (2022–23) · Outstanding Member, Deloitte Big Data &amp; Analytics Program (2024)</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ================= CONTACT ================= -->
+<section id="contact">
+  <div class="wrap">
+    <div class="sec-head" style="margin-bottom:24px">
+      <p class="label">Contact</p>
+      <h2>Happy to talk about any of this in more detail.</h2>
+    </div>
+    <div class="cta" style="margin-top:0">
+      <a class="btn primary" href="mailto:yuhu64329@eleve.isep.fr">yuhu64329@eleve.isep.fr</a>
+      <a class="btn" href="https://github.com/huyj2001-ship-it">GitHub</a>
+      <a class="btn" href="https://www.linkedin.com/in/yujie-hu-isep">LinkedIn</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Yujie Hu</span>
+    <span>Mars imagery: NASA/JPL-Caltech and NASA/JPL-Caltech/UArizona. Video frames: LaSOT benchmark.</span>
+  </div>
+</footer>
+
+<dialog id="zoom" aria-label="Enlarged figure"><img alt=""></dialog>
+<script>
+(function () {
+  var dlg = document.getElementById('zoom');
+  if (!dlg || !dlg.showModal) return;
+  var big = dlg.querySelector('img');
+  document.querySelectorAll('[data-zoom]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var img = btn.querySelector('img');
+      big.src = img.currentSrc || img.src;
+      big.alt = img.alt;
+      dlg.showModal();
+    });
+  });
+  dlg.addEventListener('click', function () { dlg.close(); });
+})();
+</script>
+</body>
+</html>
