@@ -184,7 +184,16 @@ details[open] summary::after { content: "–"; }
 .skills dt { padding-top: 6px; }
 .skills dd { margin: 0; }
 .about-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 56px; }
-.about-grid .prose { display: grid; gap: 16px; font-size: 18px; }
+.about-grid .prose { display: grid; gap: 16px; font-size: 18px; align-content: start; }
+.side { display: grid; gap: 32px; align-content: start; }
+.portrait { width: 200px; max-width: 100%; }
+.portrait img { width: 100%; height: auto; }
+.outside-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 56px; align-items: start; }
+.outside-grid .prose { display: grid; gap: 16px; font-size: 18px; align-content: start; }
+.photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.photos button { all: unset; display: block; cursor: zoom-in; }
+.photos button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.photos img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
 .facts { display: grid; gap: 18px; align-content: start; }
 .facts dt { margin-bottom: 3px; }
 .facts dd { margin: 0; font-size: 16px; }
@@ -204,7 +213,7 @@ dialog img { max-width: 100%; max-height: 92vh; width: auto; background: #fff; c
 
 @media (max-width: 860px) {
   .hero { padding-block: 44px 40px; }
-  .hero-grid, .split, .split.wide-left, .about-grid, .detail-body.with-fig { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .hero-grid, .split, .split.wide-left, .about-grid, .outside-grid, .detail-body.with-fig { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .three { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -548,12 +557,33 @@ dialog img { max-width: 100%; max-height: 92vh; width: auto; background: #fff; c
       <p>I chose an engineering degree because I want to build algorithms that end up in use. So I take a model from raw data to a tested system: building datasets and benchmarks, training and evaluating models, and calibrating when their outputs can be trusted.</p>
       <p>I'm curious about everything in AI, and I'm actively working out how to collaborate with AI tools and build them into my own workflow. The eye-imaging app is one example: I directed an AI coding agent through the port from MATLAB and specified the tests that hold it to the original's output.</p>
     </div>
+    <div class="side">
+    <div class="portrait frame"><img src="assets/portrait.jpg" width="640" height="640" alt="Portrait of Yujie Hu"></div>
     <dl class="facts">
       <div><dt class="label">Education</dt><dd><strong>ISEP, Paris</strong><br>Diplôme d'Ingénieur, Data Intelligence · 2025 – 2027 (expected)</dd><dd style="margin-top:10px"><strong>Chongqing University of Posts and Telecommunications</strong><br>B.Eng. Data Science and Big Data Technology · 2021 – 2025</dd></div>
       <div><dt class="label">Looking for</dt><dd>Machine learning / AI engineering internship, 6 months from February 2027</dd></div>
       <div><dt class="label">Languages</dt><dd>Chinese (native), English (fluent), French (elementary)</dd></div>
       <div><dt class="label">Awards</dt><dd>Top 5% and top 10% in two data-science competitions (2022–23) · Outstanding Member, Deloitte Big Data &amp; Analytics Program (2024)</dd></div>
     </dl>
+    </div>
+  </div>
+</section>
+
+<!-- ================= OUTSIDE WORK ================= -->
+<section id="outside">
+  <div class="wrap outside-grid">
+    <div class="prose">
+      <p class="label">Outside work</p>
+      <h2 style="font-size:clamp(28px,3.6vw,40px)">Photography and long games</h2>
+      <p>I take photographs, mostly of landscapes and city skies. A few of my frames are here.</p>
+      <p>I also play CRPGs, the long, story-heavy computer role-playing games. BioWare's Baldur's Gate II is a favourite.</p>
+    </div>
+    <div class="photos">
+      <button type="button" data-zoom aria-label="Enlarge photo"><img loading="lazy" src="assets/photo-sunset.jpg" width="1600" height="1071" alt="Red sunset sky above a city skyline in silhouette"></button>
+      <button type="button" data-zoom aria-label="Enlarge photo"><img loading="lazy" src="assets/photo-paraglider.jpg" width="1600" height="1071" alt="A red paraglider above sand dunes with blue sea behind"></button>
+      <button type="button" data-zoom aria-label="Enlarge photo"><img loading="lazy" src="assets/photo-shadow.jpg" width="1600" height="1071" alt="The photographer's long shadow on rippled sand"></button>
+      <button type="button" data-zoom aria-label="Enlarge photo"><img loading="lazy" src="assets/photo-rooftops.jpg" width="1600" height="1071" alt="City rooftops lit by low sun under a dark sky"></button>
+    </div>
   </div>
 </section>
 
@@ -598,5 +628,6 @@ dialog img { max-width: 100%; max-height: 92vh; width: auto; background: #fff; c
   dlg.addEventListener('click', function () { dlg.close(); });
 })();
 </script>
+<script data-goatcounter="https://yujiehu.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
